@@ -1,0 +1,356 @@
+[
+{
+  "release": "v1.6.1",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "acvp_encapdecap_pass": 165,
+  "acvp_encapdecap_fail": 0,
+  "probes": [
+    {
+      "name": "ML-KEM-512/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-512/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-512/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-512/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-768/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-768/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-768/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-768/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-1024/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-1024/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-1024/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-1024/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    }
+  ],
+  "behavior_digest_sha256": "b2933c0584c3761527860a984cc3516784a930f7f3b0efa60895cdfe76d99eda"
+}
+,
+{
+  "release": "v1.6.2",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "acvp_encapdecap_pass": 165,
+  "acvp_encapdecap_fail": 0,
+  "probes": [
+    {
+      "name": "ML-KEM-512/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-512/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-512/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-512/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-768/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-768/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-768/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-768/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-1024/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-1024/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-1024/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-1024/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    }
+  ],
+  "behavior_digest_sha256": "b2933c0584c3761527860a984cc3516784a930f7f3b0efa60895cdfe76d99eda"
+}
+,
+{
+  "release": "v1.6.3",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "acvp_encapdecap_pass": 165,
+  "acvp_encapdecap_fail": 0,
+  "probes": [
+    {
+      "name": "ML-KEM-512/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-512/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-512/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-512/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-768/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-768/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-768/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-768/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-1024/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-1024/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-1024/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-1024/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    }
+  ],
+  "behavior_digest_sha256": "b2933c0584c3761527860a984cc3516784a930f7f3b0efa60895cdfe76d99eda"
+}
+,
+{
+  "release": "v1.6.4",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "acvp_encapdecap_pass": 165,
+  "acvp_encapdecap_fail": 0,
+  "probes": [
+    {
+      "name": "ML-KEM-512/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-512/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-512/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-512/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-768/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-768/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-768/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-768/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-1024/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-1024/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-1024/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-1024/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    }
+  ],
+  "behavior_digest_sha256": "b2933c0584c3761527860a984cc3516784a930f7f3b0efa60895cdfe76d99eda"
+}
+,
+{
+  "release": "v1.6.5",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "acvp_encapdecap_pass": 165,
+  "acvp_encapdecap_fail": 0,
+  "probes": [
+    {
+      "name": "ML-KEM-512/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-512/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-512/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-512/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-768/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-768/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-768/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-768/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    },
+    {
+      "name": "ML-KEM-1024/ek_modulus_check",
+      "status": "PASS",
+      "detail": "all 9 non-canonical coefficients (\u003e=3329) rejected"
+    },
+    {
+      "name": "ML-KEM-1024/dk_hash_check",
+      "status": "PASS",
+      "detail": "corrupted H(ek) in dk rejected"
+    },
+    {
+      "name": "ML-KEM-1024/implicit_rejection",
+      "status": "PASS",
+      "detail": "deterministic implicit rejection key != valid ss"
+    },
+    {
+      "name": "ML-KEM-1024/length_boundaries",
+      "status": "PASS",
+      "detail": "all truncated/overlong inputs rejected cleanly"
+    }
+  ],
+  "behavior_digest_sha256": "b2933c0584c3761527860a984cc3516784a930f7f3b0efa60895cdfe76d99eda"
+}
+]

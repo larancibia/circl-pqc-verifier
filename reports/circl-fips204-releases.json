@@ -1,0 +1,146 @@
+[
+{
+  "release": "v1.6.1",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "probes": [
+    {
+      "name": "ML-DSA-44/sig_boundaries",
+      "status": "FAIL",
+      "detail": "valid=true trailing=true flipped=false"
+    },
+    {
+      "name": "ML-DSA-65/sig_boundaries",
+      "status": "FAIL",
+      "detail": "valid=true trailing=true flipped=false"
+    },
+    {
+      "name": "ML-DSA-87/sig_boundaries",
+      "status": "FAIL",
+      "detail": "valid=true trailing=true flipped=false"
+    },
+    {
+      "name": "Dilithium3/trailing_bytes",
+      "status": "DIFF_ACCEPTS_TRAILING",
+      "detail": "ACCEPTED signature with trailing bytes (pre-fix behavior)"
+    }
+  ],
+  "behavior_digest_sha256": "d97a5061585dfa4d726354a330b6c85b1a6a6193b341092d52849caab9fa68f0"
+}
+,
+{
+  "release": "v1.6.2",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "probes": [
+    {
+      "name": "ML-DSA-44/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-65/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-87/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "Dilithium3/trailing_bytes",
+      "status": "DIFF_ACCEPTS_TRAILING",
+      "detail": "ACCEPTED signature with trailing bytes (pre-fix behavior)"
+    }
+  ],
+  "behavior_digest_sha256": "106a086f1422af88ca6ec237e459688cbdb2a2f5689c52f7697436dee46de4b0"
+}
+,
+{
+  "release": "v1.6.3",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "probes": [
+    {
+      "name": "ML-DSA-44/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-65/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-87/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "Dilithium3/trailing_bytes",
+      "status": "DIFF_ACCEPTS_TRAILING",
+      "detail": "ACCEPTED signature with trailing bytes (pre-fix behavior)"
+    }
+  ],
+  "behavior_digest_sha256": "106a086f1422af88ca6ec237e459688cbdb2a2f5689c52f7697436dee46de4b0"
+}
+,
+{
+  "release": "v1.6.4",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "probes": [
+    {
+      "name": "ML-DSA-44/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-65/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-87/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "Dilithium3/trailing_bytes",
+      "status": "DIFF_ACCEPTS_TRAILING",
+      "detail": "ACCEPTED signature with trailing bytes (pre-fix behavior)"
+    }
+  ],
+  "behavior_digest_sha256": "106a086f1422af88ca6ec237e459688cbdb2a2f5689c52f7697436dee46de4b0"
+}
+,
+{
+  "release": "v1.6.5",
+  "acvp_keygen_pass": 75,
+  "acvp_keygen_fail": 0,
+  "probes": [
+    {
+      "name": "ML-DSA-44/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-65/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "ML-DSA-87/sig_boundaries",
+      "status": "PASS",
+      "detail": "valid sig accepted; trailing byte \u0026 flipped bit rejected"
+    },
+    {
+      "name": "Dilithium3/trailing_bytes",
+      "status": "PASS",
+      "detail": "rejected signature with trailing bytes"
+    }
+  ],
+  "behavior_digest_sha256": "84de521436cc1aabac87f9100c1b8adbd86219703d47a8d5ee753a00640e1c88"
+}
+]
