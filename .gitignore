@@ -29,3 +29,20 @@ build/
 /mldsa-check.exe
 *.test
 /coverage.out
+/coverage/
+*.coverprofile
+*.prof
+/bin/
+/.cache/
+/.gocache/
+/.gomodcache/
+/.gopath/
+/go.work
+/go.work.sum
+
+# Local vector checkouts and generated CLI reports
+/ACVP-Server/
+/mlkem-report.json
+/mldsa-report.json
+*.log
+*.tmp

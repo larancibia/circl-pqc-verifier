@@ -1,0 +1,9 @@
+# Include only the module manifests and production Go sources.
+**
+!go.mod
+!go.sum
+!cmd/mlkem-check/*.go
+!cmd/mldsa-check/*.go
+!internal/acvp/*.go
+!internal/check/*.go
+**/*_test.go

@@ -30,6 +30,35 @@ go build -o mldsa-check ./cmd/mldsa-check
 ./mldsa-check --help
 ```
 
+### Production launcher and container
+
+`./start_prod.sh` defaults to `mlkem-check standalone --json`. Select either
+binary as the first argument. The launcher builds it offline in
+`.prod_runtime/bin` using cached Go modules. To use the binaries built above,
+export `VERIFIER_BIN_DIR="$PWD"` from the repository root. See `.env.example`
+for optional settings. The launcher preserves the caller's working directory
+and the verifier's exit code.
+
+```bash
+./start_prod.sh mldsa-check standalone --text
+./start_prod.sh mlkem-check acvp "$ACVP_ROOT" --strict --json
+```
+
+The image contains both static binaries and runs as UID/GID 65532. The
+builder downloads the pinned modules. Runtime checks work with a read-only
+filesystem and networking disabled. For ACVP, mount an absolute vector
+directory readable by this user at `/vectors`.
+
+```bash
+docker build -t circl-pqc-verifier .
+docker run --rm --read-only --network none circl-pqc-verifier
+docker run --rm --read-only --network none --entrypoint /usr/local/bin/mldsa-check \
+  circl-pqc-verifier standalone --json
+docker run --rm --read-only --network none \
+  --mount "type=bind,src=$ACVP_ROOT,dst=/vectors,readonly" \
+  circl-pqc-verifier acvp /vectors --strict --json
+```
+
 ### Standalone checks
 
 ```bash
