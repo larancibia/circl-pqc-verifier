@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -13,7 +14,24 @@ const (
 	DSAKeyGen = "ML-DSA-keyGen-FIPS204"
 	KEMKeyGen = "ML-KEM-keyGen-FIPS203"
 	KEMEncDec = "ML-KEM-encapDecap-FIPS203"
+
+	maxFileBytes = 32 << 20
 )
+
+// Some local subsets omit the ACVP envelope. When present it must agree
+// with the suite and identify the same vector set in both files.
+type metadata struct {
+	VectorSetID *int    `json:"vsId"`
+	Algorithm   *string `json:"algorithm"`
+	Mode        *string `json:"mode"`
+	Revision    *string `json:"revision"`
+}
+
+func (m metadata) matches(algorithm, mode, revision string) bool {
+	return (m.Algorithm == nil || *m.Algorithm == algorithm) &&
+		(m.Mode == nil || *m.Mode == mode) &&
+		(m.Revision == nil || *m.Revision == revision)
+}
 
 // ACVP encodes byte strings in hexadecimal, whereas encoding/json defaults to base64.
 type hexBytes []byte
@@ -59,9 +77,27 @@ type Result struct {
 }
 
 func read(path string, dst any) error {
-	data, err := os.ReadFile(path)
+	info, err := os.Stat(path)
 	if err != nil {
 		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s: expected a regular file", path)
+	}
+	if info.Size() > maxFileBytes {
+		return fmt.Errorf("%s: exceeds %d bytes", path, maxFileBytes)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if len(data) > maxFileBytes {
+		return fmt.Errorf("%s: exceeds %d bytes", path, maxFileBytes)
 	}
 	if err := json.Unmarshal(data, dst); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
@@ -72,11 +108,24 @@ func read(path string, dst any) error {
 // Load preserves prompt order for the digest. Results may arrive in any order,
 // but every (tgId, tcId) must occur exactly once in each file.
 func Load(root, suite string) ([]Group, error) {
+	var algorithm, mode, revision string
+	switch suite {
+	case DSAKeyGen:
+		algorithm, mode, revision = "ML-DSA", "keyGen", "FIPS204"
+	case KEMKeyGen:
+		algorithm, mode, revision = "ML-KEM", "keyGen", "FIPS203"
+	case KEMEncDec:
+		algorithm, mode, revision = "ML-KEM", "encapDecap", "FIPS203"
+	default:
+		return nil, fmt.Errorf("unsupported suite %q", suite)
+	}
 	dir := filepath.Join(root, suite)
 	var prompt struct {
+		metadata
 		Groups []Group `json:"testGroups"`
 	}
 	var expected struct {
+		metadata
 		Groups []struct {
 			ID    int      `json:"tgId"`
 			Tests []Result `json:"tests"`
@@ -85,8 +134,17 @@ func Load(root, suite string) ([]Group, error) {
 	if err := read(filepath.Join(dir, "prompt.json"), &prompt); err != nil {
 		return nil, err
 	}
+	if !prompt.matches(algorithm, mode, revision) {
+		return nil, fmt.Errorf("%s: prompt.json metadata does not match suite", suite)
+	}
 	if err := read(filepath.Join(dir, "expectedResults.json"), &expected); err != nil {
 		return nil, err
+	}
+	if !expected.matches(algorithm, mode, revision) {
+		return nil, fmt.Errorf("%s: expectedResults.json metadata does not match suite", suite)
+	}
+	if prompt.VectorSetID != nil && expected.VectorSetID != nil && *prompt.VectorSetID != *expected.VectorSetID {
+		return nil, fmt.Errorf("%s: prompt vsId %d differs from result vsId %d", suite, *prompt.VectorSetID, *expected.VectorSetID)
 	}
 	if len(prompt.Groups) == 0 {
 		return nil, fmt.Errorf("%s: empty prompt", suite)

@@ -14,7 +14,42 @@ import (
 var parameterSets = []string{"ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"}
 
 func main() {
-	check.Main(verify)
+	check.Main(verify, check.Standalone(parameterSets, roundTrip))
+}
+
+func roundTrip(name string) ([]byte, error) {
+	sch := schemes.ByName(name)
+	if sch == nil {
+		return nil, fmt.Errorf("unavailable scheme %q", name)
+	}
+	ek, dk := sch.DeriveKeyPair(bytes.Repeat([]byte{0x42}, sch.SeedSize()))
+	pub, priv, err := check.MarshalKeyPair(ek, dk)
+	if err != nil {
+		return nil, err
+	}
+	ek, err = sch.UnmarshalBinaryPublicKey(pub)
+	if err != nil {
+		return nil, fmt.Errorf("decode public key: %w", err)
+	}
+	dk, err = sch.UnmarshalBinaryPrivateKey(priv)
+	if err != nil {
+		return nil, fmt.Errorf("decode private key: %w", err)
+	}
+	ct, want, err := sch.EncapsulateDeterministically(ek, bytes.Repeat([]byte{0x11}, sch.EncapsulationSeedSize()))
+	if err != nil {
+		return nil, fmt.Errorf("encapsulate: %w", err)
+	}
+	if len(ct) != sch.CiphertextSize() || len(want) != sch.SharedKeySize() {
+		return nil, fmt.Errorf("unexpected ciphertext or shared key size")
+	}
+	got, err := sch.Decapsulate(dk, ct)
+	if err != nil {
+		return nil, fmt.Errorf("decapsulate: %w", err)
+	}
+	if !bytes.Equal(got, want) {
+		return nil, fmt.Errorf("shared keys differ")
+	}
+	return pub, nil
 }
 
 func verify(root string, h *bytes.Buffer) (check.Report, error) {

@@ -22,7 +22,33 @@ var mldsaSchemes = map[string]sign.Scheme{
 }
 
 func main() {
-	check.Main(verify)
+	check.Main(verify, check.Standalone(slices.Sorted(maps.Keys(mldsaSchemes)), roundTrip))
+}
+
+func roundTrip(name string) ([]byte, error) {
+	sch := mldsaSchemes[name]
+	if sch == nil {
+		return nil, fmt.Errorf("unavailable scheme %q", name)
+	}
+	pk, sk := sch.DeriveKey(bytes.Repeat([]byte{0x55}, sch.SeedSize()))
+	pub, priv, err := check.MarshalKeyPair(pk, sk)
+	if err != nil {
+		return nil, err
+	}
+	pk, err = sch.UnmarshalBinaryPublicKey(pub)
+	if err != nil {
+		return nil, fmt.Errorf("decode public key: %w", err)
+	}
+	sk, err = sch.UnmarshalBinaryPrivateKey(priv)
+	if err != nil {
+		return nil, fmt.Errorf("decode private key: %w", err)
+	}
+	msg := []byte("standalone/" + name)
+	sig := sch.Sign(sk, msg, nil)
+	if len(sig) != sch.SignatureSize() || !sch.Verify(pk, msg, sig, nil) {
+		return nil, fmt.Errorf("signature round trip failed")
+	}
+	return pub, nil
 }
 
 func verify(root string, h *bytes.Buffer) (check.Report, error) {

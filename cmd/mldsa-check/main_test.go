@@ -28,3 +28,18 @@ func TestProbeOrder(t *testing.T) {
 		t.Fatal("expected identical nonempty probe transcripts")
 	}
 }
+
+func TestRoundTrip(t *testing.T) {
+	for _, name := range []string{"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"} {
+		t.Run(name, func(t *testing.T) {
+			pub, err := roundTrip(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			again, err := roundTrip(name)
+			if err != nil || len(pub) == 0 || !bytes.Equal(pub, again) {
+				t.Fatalf("expected reproducible public key, error %v", err)
+			}
+		})
+	}
+}

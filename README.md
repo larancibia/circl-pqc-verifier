@@ -21,7 +21,22 @@ Combines official NIST ACVP test vectors with adversarial boundary probes (§7.2
 
 ## Usage
 
-Use Go 1.25.0 or later and the JSON vectors from [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server). Set `ACVP_ROOT` to the checkout's `gen-val/json-files` directory. Each suite needs both `prompt.json` and `expectedResults.json`.
+Use Go 1.25.0 or later to build the commands. Both binaries run locally without credentials, network access or a database. Offline builds require the Go modules in the local cache.
+
+### Standalone checks
+
+```bash
+go run ./cmd/mlkem-check -standalone
+go run ./cmd/mldsa-check -standalone
+```
+
+Each command derives a test key pair from a fixed public seed for each of its three parameter sets, then encodes and decodes both keys. ML-KEM checks that encapsulation and decapsulation produce the same shared key. ML-DSA signs a fixed message and verifies the signature.
+
+Standalone reports include `"mode": "standalone"` and zero ACVP counts. Their digest covers the ordered parameter sets, round-trip outcomes and public key hashes. Compare these digests only with other standalone runs of the same command. These checks exercise local consistency. Official conformance checks require ACVP vectors.
+
+### ACVP checks
+
+Set `ACVP_ROOT` to the `gen-val/json-files` directory of a [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server) checkout. Each suite needs both `prompt.json` and `expectedResults.json` (regular files up to 32 MiB each). If supplied, algorithm, mode and revision must match the suite. When both files declare a `vsId`, the IDs must match.
 
 | Command | Required directories under `ACVP_ROOT` |
 |---|---|
@@ -37,7 +52,9 @@ go run ./cmd/mldsa-check -release v1.6.5 -acvp "$ACVP_ROOT"
 
 `-release` labels the report. To compare releases, select the target CIRCL version in `go.mod` and confirm it with `go list -m github.com/cloudflare/circl`. Use the same vector revision and prompt order for each run. The verifier matches results by `tgId` and `tcId` and processes ML-DSA probes in parameter-set order.
 
-Each completed run writes one JSON report to stdout. Exit code zero means the report was produced. Check the failure counters and each probe status alongside `behavior_digest_sha256`. Missing files, invalid vector sets and output errors produce diagnostics on stderr and a nonzero exit code.
+### Reports and exit codes
+
+Each completed run writes one JSON report to stdout. By default, ACVP runs use the current directory and exit zero even when the report records mismatches. Add `-strict` in CI to exit 1 after writing the report if any vector fails or any probe status differs from `PASS`. Standalone mode always uses strict checks. Missing files, invalid vector sets and output errors produce diagnostics on stderr and exit 1. Invalid arguments, including combining `-standalone` and `-acvp`, exit 2.
 
 ## Scope Bounds
 

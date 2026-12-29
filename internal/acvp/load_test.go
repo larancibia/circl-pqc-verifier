@@ -88,3 +88,41 @@ func TestRejectInvalidVectors(t *testing.T) {
 		})
 	}
 }
+
+func TestVectorSetMetadata(t *testing.T) {
+	const prompt = `{"vsId":10,"algorithm":"ML-KEM","mode":"encapDecap","revision":"FIPS203","testGroups":[{"tgId":1,"parameterSet":"ML-KEM-512","function":"encapsulationKeyCheck","tests":[{"tcId":1,"ek":"ab"}]}]}`
+	const result = `{"vsId":10,"testGroups":[{"tgId":1,"tests":[{"tcId":1,"testPassed":false}]}]}`
+	if _, err := loadPair(t, KEMEncDec, prompt, result); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ field, input, output string }{
+		{"vsId", prompt, strings.Replace(result, "10", "11", 1)},
+		{"algorithm", strings.Replace(prompt, "ML-KEM", "ML-DSA", 1), result},
+		{"mode", strings.Replace(prompt, "encapDecap", "keyGen", 1), result},
+		{"revision", prompt, strings.Replace(result, "{", `{"revision":"FIPS204",`, 1)},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			if _, err := loadPair(t, KEMEncDec, tc.input, tc.output); err == nil {
+				t.Fatal("accepted inconsistent metadata")
+			}
+		})
+	}
+}
+
+func TestReadFileLimits(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "prompt.json")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, maxFileBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	var dst any
+	if err := read(path, &dst); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("expected size error, got %v", err)
+	}
+	if err := read(dir, &dst); err == nil || !strings.Contains(err.Error(), "regular file") {
+		t.Fatalf("expected file type error, got %v", err)
+	}
+}
