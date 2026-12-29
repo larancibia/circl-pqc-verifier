@@ -1,0 +1,23 @@
+# Local environments and build outputs
+.venv/
+venv/
+node_modules/
+__pycache__/
+.pytest_cache/
+.next/cache/
+*.pyc
+.prod_runtime/
+.ruff_cache/
+.mypy_cache/
+target/debug/
+target/release/
+dist/
+build/
+
+# Go command binaries and test outputs
+/mlkem-check
+/mldsa-check
+/mlkem-check.exe
+/mldsa-check.exe
+*.test
+/coverage.out

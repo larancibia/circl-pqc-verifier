@@ -2,277 +2,115 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"flag"
 	"fmt"
-	"os"
-	"path/filepath"
+	"slices"
 
+	"github.com/cloudflare/circl/kem"
 	"github.com/cloudflare/circl/kem/schemes"
+	"github.com/larancibia/circl-pqc-verifier/internal/acvp"
+	"github.com/larancibia/circl-pqc-verifier/internal/check"
 )
 
-type acvpPrompt struct {
-	TestGroups []json.RawMessage `json:"testGroups"`
-}
-type acvpExpected struct {
-	TestGroups []struct {
-		TgID  int               `json:"tgId"`
-		Tests []json.RawMessage `json:"tests"`
-	} `json:"testGroups"`
+var parameterSets = []string{"ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"}
+
+func main() {
+	check.Main(verify)
 }
 
-type ProbeResult struct {
-	Name   string `json:"name"`
-	Status string `json:"status"` // PASS, FAIL, WARN
-	Detail string `json:"detail"`
-}
-
-type ReleaseReport struct {
-	Release          string        `json:"release"`
-	ACVPKeyGenPass   int           `json:"acvp_keygen_pass"`
-	ACVPKeyGenFail   int           `json:"acvp_keygen_fail"`
-	ACVPEncDecPass   int           `json:"acvp_encapdecap_pass"`
-	ACVPEncDecFail   int           `json:"acvp_encapdecap_fail"`
-	Probes           []ProbeResult `json:"probes"`
-	BehaviorDigest   string        `json:"behavior_digest_sha256"`
-}
-
-func mustHex(s string) []byte {
-	b, err := hex.DecodeString(s)
-	if err != nil {
-		panic(err)
-	}
-	return b
-}
-
-func loadExpectedMap(path string) map[int]json.RawMessage {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		panic(err)
-	}
-	var exp acvpExpected
-	if err := json.Unmarshal(raw, &exp); err != nil {
-		panic(err)
-	}
-	m := make(map[int]json.RawMessage)
-	for _, g := range exp.TestGroups {
-		for _, t := range g.Tests {
-			var idObj struct {
-				TcID int `json:"tcId"`
+func verify(root string, h *bytes.Buffer) (check.Report, error) {
+	report := check.Report{EncapDecap: &check.EncapDecap{}}
+	for _, suite := range []string{acvp.KEMKeyGen, acvp.KEMEncDec} {
+		groups, err := acvp.Load(root, suite)
+		if err != nil {
+			return report, err
+		}
+		for _, g := range groups {
+			sch := schemes.ByName(g.ParameterSet)
+			if sch == nil || !slices.Contains(parameterSets, g.ParameterSet) {
+				return report, fmt.Errorf("%s: unsupported parameter set %q", suite, g.ParameterSet)
 			}
-			if err := json.Unmarshal(t, &idObj); err == nil {
-				m[idObj.TcID] = t
-			}
-		}
-	}
-	return m
-}
-
-func runACVPKeyGen(dir string, h *bytes.Buffer) (pass, fail int) {
-	raw, err := os.ReadFile(filepath.Join(dir, "prompt.json"))
-	if err != nil {
-		panic(err)
-	}
-	expMap := loadExpectedMap(filepath.Join(dir, "expectedResults.json"))
-	var pr acvpPrompt
-	if err := json.Unmarshal(raw, &pr); err != nil {
-		panic(err)
-	}
-	for _, rg := range pr.TestGroups {
-		var g struct {
-			TestType     string `json:"testType"`
-			ParameterSet string `json:"parameterSet"`
-			Tests        []struct {
-				TcID int    `json:"tcId"`
-				D    string `json:"d"`
-				Z    string `json:"z"`
-			} `json:"tests"`
-		}
-		if err := json.Unmarshal(rg, &g); err != nil {
-			panic(err)
-		}
-		sch := schemes.ByName(g.ParameterSet)
-		if sch == nil {
-			fail += len(g.Tests)
-			continue
-		}
-		for _, tc := range g.Tests {
-			var res struct {
-				Ek string `json:"ek"`
-				Dk string `json:"dk"`
-			}
-			if err := json.Unmarshal(expMap[tc.TcID], &res); err != nil {
-				fail++
-				continue
-			}
-			seed := append(mustHex(tc.D), mustHex(tc.Z)...)
-			ek, dk := sch.DeriveKeyPair(seed)
-			ekB, err1 := ek.MarshalBinary()
-			dkB, err2 := dk.MarshalBinary()
-			if err1 != nil || err2 != nil || !bytes.Equal(ekB, mustHex(res.Ek)) || !bytes.Equal(dkB, mustHex(res.Dk)) {
-				fail++
-			} else {
-				pass++
-				h.Write(ekB[:16])
-				h.Write(dkB[:16])
-			}
-		}
-	}
-	return
-}
-
-func runACVPEncapDecap(dir string, h *bytes.Buffer) (pass, fail int) {
-	raw, err := os.ReadFile(filepath.Join(dir, "prompt.json"))
-	if err != nil {
-		panic(err)
-	}
-	expMap := loadExpectedMap(filepath.Join(dir, "expectedResults.json"))
-	var pr acvpPrompt
-	if err := json.Unmarshal(raw, &pr); err != nil {
-		panic(err)
-	}
-	for _, rg := range pr.TestGroups {
-		var meta struct {
-			TestType     string `json:"testType"`
-			Function     string `json:"function"`
-			ParameterSet string `json:"parameterSet"`
-		}
-		if err := json.Unmarshal(rg, &meta); err != nil {
-			panic(err)
-		}
-		sch := schemes.ByName(meta.ParameterSet)
-		if sch == nil {
-			continue
-		}
-		switch meta.Function {
-		case "encapsulation":
-			var g struct {
-				Tests []struct {
-					TcID int    `json:"tcId"`
-					Ek   string `json:"ek"`
-					M    string `json:"m"`
-				} `json:"tests"`
-			}
-			_ = json.Unmarshal(rg, &g)
 			for _, tc := range g.Tests {
-				var res struct {
-					C string `json:"c"`
-					K string `json:"k"`
-				}
-				_ = json.Unmarshal(expMap[tc.TcID], &res)
-				ek, err := sch.UnmarshalBinaryPublicKey(mustHex(tc.Ek))
-				if err != nil {
-					fail++
-					continue
-				}
-				ct, ss, err := sch.EncapsulateDeterministically(ek, mustHex(tc.M))
-				if err != nil || !bytes.Equal(ct, mustHex(res.C)) || !bytes.Equal(ss, mustHex(res.K)) {
-					fail++
-				} else {
-					pass++
-					h.Write(ct[:16])
-					h.Write(ss)
-				}
-			}
-		case "decapsulation":
-			var g struct {
-				Dk    string `json:"dk"`
-				Tests []struct {
-					TcID int    `json:"tcId"`
-					Dk   string `json:"dk"`
-					C    string `json:"c"`
-				} `json:"tests"`
-			}
-			_ = json.Unmarshal(rg, &g)
-			for _, tc := range g.Tests {
-				var res struct {
-					K string `json:"k"`
-				}
-				_ = json.Unmarshal(expMap[tc.TcID], &res)
-				dkHex := tc.Dk
-				if dkHex == "" {
-					dkHex = g.Dk
-				}
-				dk, err := sch.UnmarshalBinaryPrivateKey(mustHex(dkHex))
-				if err != nil {
-					fail++
-					continue
-				}
-				ss, err := sch.Decapsulate(dk, mustHex(tc.C))
-				if err != nil || !bytes.Equal(ss, mustHex(res.K)) {
-					fail++
-				} else {
-					pass++
-					h.Write(ss)
-				}
-			}
-		case "encapsulationKeyCheck":
-			var g struct {
-				Tests []struct {
-					TcID int    `json:"tcId"`
-					Ek   string `json:"ek"`
-				} `json:"tests"`
-			}
-			_ = json.Unmarshal(rg, &g)
-			for _, tc := range g.Tests {
-				var res struct {
-					TestPassed bool `json:"testPassed"`
-				}
-				_ = json.Unmarshal(expMap[tc.TcID], &res)
-				_, err := sch.UnmarshalBinaryPublicKey(mustHex(tc.Ek))
-				gotPass := (err == nil)
-				if gotPass != res.TestPassed {
-					fail++
-				} else {
-					pass++
-					if gotPass {
-						h.WriteByte(1)
-					} else {
-						h.WriteByte(0)
+				if suite == acvp.KEMKeyGen {
+					seed := append(tc.D, tc.Z...)
+					ek, dk := sch.DeriveKeyPair(seed)
+					if err := report.CheckKeyPair(h, ek, dk, tc.Expected.EK, tc.Expected.DK); err != nil {
+						return report, fmt.Errorf("%s: tgId %d tcId %d: %w", suite, g.ID, tc.ID, err)
 					}
-				}
-			}
-		case "decapsulationKeyCheck":
-			var g struct {
-				Tests []struct {
-					TcID int    `json:"tcId"`
-					Dk   string `json:"dk"`
-				} `json:"tests"`
-			}
-			_ = json.Unmarshal(rg, &g)
-			for _, tc := range g.Tests {
-				var res struct {
-					TestPassed bool `json:"testPassed"`
-				}
-				_ = json.Unmarshal(expMap[tc.TcID], &res)
-				_, err := sch.UnmarshalBinaryPrivateKey(mustHex(tc.Dk))
-				gotPass := (err == nil)
-				if gotPass != res.TestPassed {
-					fail++
+				} else if checkEncDec(sch, g.Function, tc, h) {
+					report.ACVPEncDecPass++
 				} else {
-					pass++
-					if gotPass {
-						h.WriteByte(1)
-					} else {
-						h.WriteByte(0)
-					}
+					report.ACVPEncDecFail++
 				}
 			}
 		}
 	}
-	return
+	var err error
+	report.Probes, err = runAdversarialProbes(h)
+	return report, err
 }
 
-func runAdversarialProbes(h *bytes.Buffer) []ProbeResult {
-	var out []ProbeResult
-	for _, name := range []string{"ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"} {
+func checkEncDec(sch kem.Scheme, function string, tc acvp.Test, h *bytes.Buffer) bool {
+	want := tc.Expected
+	switch function {
+	case "encapsulation":
+		ek, err := sch.UnmarshalBinaryPublicKey(tc.EK)
+		if err != nil {
+			return false
+		}
+		ct, ss, err := sch.EncapsulateDeterministically(ek, tc.M)
+		if err != nil || len(ct) < 16 || !bytes.Equal(ct, want.C) || !bytes.Equal(ss, want.K) {
+			return false
+		}
+		h.Write(ct[:16])
+		h.Write(ss)
+	case "decapsulation":
+		dk, err := sch.UnmarshalBinaryPrivateKey(tc.DK)
+		if err != nil {
+			return false
+		}
+		ss, err := sch.Decapsulate(dk, tc.C)
+		if err != nil || !bytes.Equal(ss, want.K) {
+			return false
+		}
+		h.Write(ss)
+	case "encapsulationKeyCheck", "decapsulationKeyCheck":
+		var err error
+		if function == "encapsulationKeyCheck" {
+			_, err = sch.UnmarshalBinaryPublicKey(tc.EK)
+		} else {
+			_, err = sch.UnmarshalBinaryPrivateKey(tc.DK)
+		}
+		if (err == nil) != *want.TestPassed {
+			return false
+		}
+		if err == nil {
+			h.WriteByte(1)
+		} else {
+			h.WriteByte(0)
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func runAdversarialProbes(h *bytes.Buffer) ([]check.Probe, error) {
+	var out []check.Probe
+	for _, name := range parameterSets {
 		sch := schemes.ByName(name)
+		if sch == nil {
+			return nil, fmt.Errorf("unavailable probe scheme %q", name)
+		}
 		seed := bytes.Repeat([]byte{0x42}, sch.SeedSize())
 		ek, dk := sch.DeriveKeyPair(seed)
-		ekB, _ := ek.MarshalBinary()
-		dkB, _ := dk.MarshalBinary()
+		ekB, err := ek.MarshalBinary()
+		if err != nil {
+			return nil, fmt.Errorf("%s: marshal probe ek: %w", name, err)
+		}
+		dkB, err := dk.MarshalBinary()
+		if err != nil {
+			return nil, fmt.Errorf("%s: marshal probe dk: %w", name, err)
+		}
 
 		// 1. FIPS 203 §7.2: 12-bit coefficient >= q (3329 = 0x0d01, 4095 = 0x0fff) in ek
 		badEkAccepted := 0
@@ -288,10 +126,10 @@ func runAdversarialProbes(h *bytes.Buffer) []ProbeResult {
 			}
 		}
 		if badEkAccepted == 0 {
-			out = append(out, ProbeResult{name + "/ek_modulus_check", "PASS", "all 9 non-canonical coefficients (>=3329) rejected"})
+			out = append(out, check.Probe{Name: name + "/ek_modulus_check", Status: "PASS", Detail: "all 9 non-canonical coefficients (>=3329) rejected"})
 			h.WriteString("ek_mod_ok")
 		} else {
-			out = append(out, ProbeResult{name + "/ek_modulus_check", "FAIL", fmt.Sprintf("%d/9 malformed ek accepted!", badEkAccepted)})
+			out = append(out, check.Probe{Name: name + "/ek_modulus_check", Status: "FAIL", Detail: fmt.Sprintf("%d/9 malformed ek accepted!", badEkAccepted)})
 			h.WriteString("ek_mod_fail")
 		}
 
@@ -300,10 +138,10 @@ func runAdversarialProbes(h *bytes.Buffer) []ProbeResult {
 		badDkHash[len(badDkHash)-48] ^= 0x01
 		_, errHash := sch.UnmarshalBinaryPrivateKey(badDkHash)
 		if errHash != nil {
-			out = append(out, ProbeResult{name + "/dk_hash_check", "PASS", "corrupted H(ek) in dk rejected"})
+			out = append(out, check.Probe{Name: name + "/dk_hash_check", Status: "PASS", Detail: "corrupted H(ek) in dk rejected"})
 			h.WriteString("dk_hash_ok")
 		} else {
-			out = append(out, ProbeResult{name + "/dk_hash_check", "WARN", "corrupted H(ek) inside dk ACCEPTED by UnmarshalBinaryPrivateKey (FIPS 203 §7.3 check)"})
+			out = append(out, check.Probe{Name: name + "/dk_hash_check", Status: "WARN", Detail: "corrupted H(ek) inside dk ACCEPTED by UnmarshalBinaryPrivateKey (FIPS 203 §7.3 check)"})
 			h.WriteString("dk_hash_accept")
 		}
 
@@ -311,7 +149,7 @@ func runAdversarialProbes(h *bytes.Buffer) []ProbeResult {
 		msg := bytes.Repeat([]byte{0x11}, sch.EncapsulationSeedSize())
 		ct, ss, err := sch.EncapsulateDeterministically(ek, msg)
 		if err != nil {
-			out = append(out, ProbeResult{name + "/implicit_rejection", "FAIL", err.Error()})
+			out = append(out, check.Probe{Name: name + "/implicit_rejection", Status: "FAIL", Detail: err.Error()})
 			continue
 		}
 		badCt := append([]byte(nil), ct...)
@@ -319,10 +157,10 @@ func runAdversarialProbes(h *bytes.Buffer) []ProbeResult {
 		ssBad1, err1 := sch.Decapsulate(dk, badCt)
 		ssBad2, err2 := sch.Decapsulate(dk, badCt)
 		if err1 != nil || err2 != nil || bytes.Equal(ssBad1, ss) || !bytes.Equal(ssBad1, ssBad2) {
-			out = append(out, ProbeResult{name + "/implicit_rejection", "FAIL", "implicit rejection violated"})
+			out = append(out, check.Probe{Name: name + "/implicit_rejection", Status: "FAIL", Detail: "implicit rejection violated"})
 			h.WriteString("imprej_fail")
 		} else {
-			out = append(out, ProbeResult{name + "/implicit_rejection", "PASS", "deterministic implicit rejection key != valid ss"})
+			out = append(out, check.Probe{Name: name + "/implicit_rejection", Status: "PASS", Detail: "deterministic implicit rejection key != valid ss"})
 			h.Write(ssBad1)
 		}
 
@@ -341,36 +179,11 @@ func runAdversarialProbes(h *bytes.Buffer) []ProbeResult {
 			lenFail++
 		}
 		if lenFail == 0 {
-			out = append(out, ProbeResult{name + "/length_boundaries", "PASS", "all truncated/overlong inputs rejected cleanly"})
+			out = append(out, check.Probe{Name: name + "/length_boundaries", Status: "PASS", Detail: "all tested input lengths rejected cleanly"})
 			h.WriteString("len_ok")
 		} else {
-			out = append(out, ProbeResult{name + "/length_boundaries", "FAIL", fmt.Sprintf("%d boundary checks failed", lenFail)})
+			out = append(out, check.Probe{Name: name + "/length_boundaries", Status: "FAIL", Detail: fmt.Sprintf("%d boundary checks failed", lenFail)})
 		}
 	}
-	return out
-}
-
-func main() {
-	rel := flag.String("release", "unknown", "release tag")
-	acvpRoot := flag.String("acvp", "", "path to ACVP json-files directory")
-	flag.Parse()
-
-	var buf bytes.Buffer
-	kgPass, kgFail := runACVPKeyGen(filepath.Join(*acvpRoot, "ML-KEM-keyGen-FIPS203"), &buf)
-	edPass, edFail := runACVPEncapDecap(filepath.Join(*acvpRoot, "ML-KEM-encapDecap-FIPS203"), &buf)
-	probes := runAdversarialProbes(&buf)
-	sum := sha256.Sum256(buf.Bytes())
-
-	rep := ReleaseReport{
-		Release:        *rel,
-		ACVPKeyGenPass: kgPass,
-		ACVPKeyGenFail: kgFail,
-		ACVPEncDecPass: edPass,
-		ACVPEncDecFail: edFail,
-		Probes:         probes,
-		BehaviorDigest: hex.EncodeToString(sum[:]),
-	}
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(rep)
+	return out, nil
 }

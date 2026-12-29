@@ -21,14 +21,23 @@ Combines official NIST ACVP test vectors with adversarial boundary probes (§7.2
 
 ## Usage
 
-Clone NIST ACVP FIPS 203 / FIPS 204 JSON vectors (`usnistgov/ACVP-Server`), then run:
+Use Go 1.25.0 or later and the JSON vectors from [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server). Set `ACVP_ROOT` to the checkout's `gen-val/json-files` directory. Each suite needs both `prompt.json` and `expectedResults.json`.
+
+| Command | Required directories under `ACVP_ROOT` |
+|---|---|
+| `mlkem-check` | `ML-KEM-keyGen-FIPS203`, `ML-KEM-encapDecap-FIPS203` |
+| `mldsa-check` | `ML-DSA-keyGen-FIPS204` |
 
 ```bash
-go run ./cmd/mlkem-check -release v1.6.5 -acvp /path/to/ACVP-Server/gen-val/json-files
-go run ./cmd/mldsa-check -release v1.6.5 -acvp /path/to/ACVP-Server/gen-val/json-files
+go test ./...
+go vet ./...
+go run ./cmd/mlkem-check -release v1.6.5 -acvp "$ACVP_ROOT"
+go run ./cmd/mldsa-check -release v1.6.5 -acvp "$ACVP_ROOT"
 ```
 
-To compare against an earlier release, point `go.mod` to the target `github.com/cloudflare/circl` version (or use `replace`) and compare the emitted `behavior_digest_sha256`.
+`-release` labels the report. To compare releases, select the target CIRCL version in `go.mod` and confirm it with `go list -m github.com/cloudflare/circl`. Use the same vector revision and prompt order for each run. The verifier matches results by `tgId` and `tcId` and processes ML-DSA probes in parameter-set order.
+
+Each completed run writes one JSON report to stdout. Exit code zero means the report was produced. Check the failure counters and each probe status alongside `behavior_digest_sha256`. Missing files, invalid vector sets and output errors produce diagnostics on stderr and a nonzero exit code.
 
 ## Scope Bounds
 
