@@ -1,0 +1,17 @@
+{
+  "slug": "circl-pqc-verifier",
+  "repo": "larancibia/circl-pqc-verifier",
+  "kind": "go_cli_or_lib",
+  "stack": ["Go >=1.25.0", "github.com/cloudflare/circl v1.6.5", "Bash (launcher)", "Python 3 (smoke test)"],
+  "test_cmd": "go test -mod=readonly -count=1 ./...",
+  "smoke_cmd": "python3 scripts/smoke_prod.py",
+  "start_cmd": "./start_prod.sh",
+  "health_path": null,
+  "limitations": [
+    "One-shot CLI with no HTTP endpoint. Check the process exit code and report.",
+    "The launcher defaults to ML-KEM standalone. Offline builds require cached Go modules. VERIFIER_BIN_DIR selects prebuilt binaries.",
+    "The smoke test requires POSIX, Go and cached modules. It runs both standalone checks without external vectors.",
+    "ACVP requires local public vectors. Use --strict to fail on mismatches.",
+    "Functional checks do not establish FIPS certification."
+  ]
+}

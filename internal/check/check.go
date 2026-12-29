@@ -6,8 +6,14 @@ import (
 	"crypto/sha256"
 	"encoding"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+)
+
+var (
+	errWriteReport = errors.New("write report")
+	errStrict      = errors.New("verification failed")
 )
 
 type Probe struct {
@@ -63,7 +69,7 @@ func run(root, release string, out io.Writer, verify Verifier, strict bool, form
 	report.Release = release
 	report.Digest = hex.EncodeToString(sum[:])
 	if err := format.write(out, report); err != nil {
-		return fmt.Errorf("write report: %w", err)
+		return fmt.Errorf("%w: %w", errWriteReport, err)
 	}
 	if strict {
 		failures := report.ACVPKeyGenFail
@@ -71,14 +77,14 @@ func run(root, release string, out io.Writer, verify Verifier, strict bool, form
 			failures += report.ACVPEncDecFail
 		}
 		if failures != 0 {
-			return fmt.Errorf("verification failed: ACVP mismatches: %d (see report for vector counts)", failures)
+			return fmt.Errorf("%w: ACVP mismatches: %d (see report for vector counts)", errStrict, failures)
 		}
 		if len(report.Probes) == 0 {
-			return fmt.Errorf("verification failed: no probes ran")
+			return fmt.Errorf("%w: no probes ran", errStrict)
 		}
 		for _, p := range report.Probes {
 			if p.Status != "PASS" {
-				return fmt.Errorf("verification failed: %s (%s)", p.Name, p.Status)
+				return fmt.Errorf("%w: %s (%s)", errStrict, p.Name, p.Status)
 			}
 		}
 	}

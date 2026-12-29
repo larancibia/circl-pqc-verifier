@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 )
+
+var errTimeout = errors.New("verification timed out")
 
 const (
 	defaultTimeout = 2 * time.Minute
@@ -43,6 +46,8 @@ Options:
   --text           Show counts, probe results and the behavior digest
   -h, --help       Show this help
 
+Reports go to stdout. Errors are JSON records on stderr.
+
 Examples:
   %[1]s standalone --text
   %[1]s acvp "$ACVP_ROOT" --release v1.6.5 --strict --json
@@ -63,8 +68,13 @@ func execute(args []string, out, stderr io.Writer, verify, local Verifier) int {
 	if !safeArgument(name) {
 		name = "verifier"
 	}
+	logger := slog.New(slog.NewJSONHandler(stderr, nil))
+	// argv[0] may be a caller-supplied alias.
+	if name == "mlkem-check" || name == "mldsa-check" {
+		logger = logger.With("command", name)
+	}
 	invalid := func(message string) int {
-		fmt.Fprintf(stderr, "%s: %s\nTry '%s --help' for usage.\n", name, message, name)
+		logger.Error(message, "event", "invalid_arguments", "exit", 2, "hint", "Try --help for usage.")
 		return 2
 	}
 	if len(args) > 32 {
@@ -86,7 +96,7 @@ func execute(args []string, out, stderr io.Writer, verify, local Verifier) int {
 			return usage(stderr, name)
 		case "acvp", "standalone":
 		default:
-			return invalid(fmt.Sprintf("unknown command %q (expected acvp or standalone)", command))
+			return invalid("unknown command (expected acvp or standalone)")
 		}
 	}
 
@@ -100,14 +110,11 @@ func execute(args []string, out, stderr io.Writer, verify, local Verifier) int {
 	text := flags.Bool("text", false, "")
 
 	root, explicitRoot := ".", false
-	setRoot := func(dir string) error {
-		if explicitRoot {
-			return errors.New("specify the ACVP directory once, as DIR or --acvp DIR")
-		}
+	const duplicateRoot = "specify the ACVP directory once, as DIR or --acvp DIR"
+	flags.Func("acvp", "", func(dir string) error {
 		root, explicitRoot = dir, true
 		return nil
-	}
-	flags.Func("acvp", "", setRoot)
+	})
 
 	// flag.Parse stops at the first positional argument. Allow DIR before or after options.
 	if command == "acvp" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -122,15 +129,18 @@ func execute(args []string, out, stderr io.Writer, verify, local Verifier) int {
 		}
 		if strings.HasPrefix(arg, "-") {
 			key, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+			if key == "acvp" && explicitRoot {
+				return invalid(duplicateRoot)
+			}
 			if seen[key] {
-				return invalid(fmt.Sprintf("specify --%s only once", key))
+				return invalid("specify each option only once")
 			}
 			seen[key] = true
 		}
 		switch arg {
 		case "--release", "-release", "--acvp", "-acvp", "--timeout", "-timeout":
 			if i+1 < len(args) && strings.HasPrefix(args[i+1], "-") {
-				return invalid(fmt.Sprintf("%s requires a value before %q (use %s=VALUE for a leading dash)", arg, args[i+1], arg))
+				return invalid(fmt.Sprintf("%s requires a value (use %s=VALUE for a leading dash)", arg, arg))
 			}
 		}
 	}
@@ -138,14 +148,16 @@ func execute(args []string, out, stderr io.Writer, verify, local Verifier) int {
 		if err == flag.ErrHelp {
 			return usage(stderr, name)
 		}
-		return invalid(err.Error())
+		// flag errors may quote arbitrary option names and values.
+		return invalid("unknown option or invalid value")
 	}
 	if command == "acvp" && flags.NArg() == 1 {
-		if err := setRoot(flags.Arg(0)); err != nil {
-			return invalid(err.Error())
+		if explicitRoot {
+			return invalid(duplicateRoot)
 		}
+		root, explicitRoot = flags.Arg(0), true
 	} else if flags.NArg() > 0 {
-		return invalid(fmt.Sprintf("unexpected argument %q", flags.Arg(0)))
+		return invalid("unexpected argument")
 	}
 	if command == "standalone" && !*standalone {
 		return invalid("remove --standalone=false or use the acvp command")
@@ -183,13 +195,35 @@ func execute(args []string, out, stderr io.Writer, verify, local Verifier) int {
 		*strict = true
 	}
 	if err := run(root, *release, out, withTimeout(verify, *timeout), *strict, format); err != nil {
-		fmt.Fprintf(stderr, "%s: %v\n", name, err)
-		if errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintln(stderr, "Point --acvp at gen-val/json-files containing the suite directories, or use standalone for local checks.")
+		mode := "acvp"
+		if *standalone {
+			mode = "standalone"
 		}
+		logFailure(logger.With("mode", mode, "exit", 1), err)
 		return 1
 	}
 	return 0
+}
+
+// Paths, JSON fields and lower-level errors can contain arbitrary input.
+// Only the strict verdict uses verifier-defined probe names and counts.
+func logFailure(logger *slog.Logger, err error) {
+	switch {
+	case errors.Is(err, errWriteReport):
+		logger.Error("cannot write report", "event", "output_error", "hint", "Check stdout and available space.")
+	case errors.Is(err, errTimeout):
+		logger.Error(err.Error(), "event", "timeout")
+	case errors.Is(err, errStrict):
+		logger.Error(err.Error(), "event", "strict_failure")
+	case errors.Is(err, os.ErrNotExist):
+		logger.Error("missing ACVP suite or file", "event", "input_missing",
+			"hint", "Point --acvp at gen-val/json-files or use standalone for local checks.")
+	case errors.Is(err, os.ErrPermission):
+		logger.Error("check read access to ACVP suites and files", "event", "input_permission")
+	default:
+		logger.Error("cannot complete verification", "event", "verification_error",
+			"hint", "Check ACVP suite layout, JSON and matching test IDs.")
+	}
 }
 
 func safeArgument(s string) bool {
@@ -227,7 +261,7 @@ func withTimeout(verify Verifier, timeout time.Duration) Verifier {
 			return r.report, r.err
 		case <-timer.C:
 		}
-		return Report{}, fmt.Errorf("verification timed out after %s", timeout)
+		return Report{}, fmt.Errorf("%w after %s", errTimeout, timeout)
 	}
 }
 
