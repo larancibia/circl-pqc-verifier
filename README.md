@@ -41,6 +41,10 @@ Each command derives a test key pair from a fixed public seed for each of its th
 
 Standalone reports include `"mode": "standalone"` and zero ACVP counts. Their digest covers the ordered parameter sets, round-trip outcomes and public key hashes. Compare these digests only with other standalone runs of the same command. These checks exercise local consistency. Official conformance checks require ACVP vectors.
 
+### Offline smoke test
+
+Run `./scripts/smoke_prod.py` on POSIX with Python 3, Go 1.25.0 or later and the modules from `go.sum` already cached. The script builds both binaries in a temporary directory inside the checkout. It checks all six standalone round trips, compares two JSON reports per binary byte for byte and verifies exit codes for missing ACVP files and conflicting flags. It removes the temporary directory on completion or interruption.
+
 ### ACVP checks
 
 Set `ACVP_ROOT` to the `gen-val/json-files` directory of a [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server) checkout. Each suite needs both `prompt.json` and `expectedResults.json` (regular files up to 32 MiB each). Use real suite directories and files. Symbolic links at either level are rejected.

@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Build and smoke-test both verifier CLIs offline on POSIX."""
+
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+COMMANDS = {
+    "mlkem-check": ("ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"),
+    "mldsa-check": ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87"),
+}
+
+
+def run(args, cwd, *, expected=0, timeout=30):
+    with subprocess.Popen(
+        args,
+        cwd=cwd,
+        start_new_session=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as child:
+        try:
+            out, err = child.communicate(timeout=timeout)
+        except BaseException:
+            # The Go compiler can have several workers in this process group.
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+            raise
+    if child.returncode != expected:
+        raise RuntimeError(
+            f"{args}: expected exit {expected}, got {child.returncode}\n"
+            f"{err.decode(errors='replace').strip()}"
+        )
+    if expected and (out or not err.strip()):
+        raise RuntimeError(f"{args}: expected a diagnostic only on stderr")
+    return out
+
+
+def smoke(work, name, sets):
+    binary = str(work / name)
+    args = [binary, "standalone", "--json", "--release", "smoke", "--timeout=15s"]
+    out = run(args, work)
+    report = json.loads(out)
+    if not isinstance(report, dict) or len(out.splitlines()) != 1:
+        raise RuntimeError(f"{name}: expected one compact JSON report")
+    fields = {
+        "mode": "standalone",
+        "release": "smoke",
+        "acvp_keygen_pass": 0,
+        "acvp_keygen_fail": 0,
+    }
+    for key, value in fields.items():
+        if report.get(key) != value:
+            raise RuntimeError(f"{name}: unexpected {key} value {report.get(key)!r}")
+    probes = report.get("probes")
+    if not isinstance(probes, list) or len(probes) != len(sets):
+        raise RuntimeError(f"{name}: expected {len(sets)} probes")
+    for probe, scheme in zip(probes, sets):
+        if (
+            not isinstance(probe, dict)
+            or probe.get("name") != scheme + "/round_trip"
+            or probe.get("status") != "PASS"
+        ):
+            raise RuntimeError(f"{name}: failed or missing round trip for {scheme}")
+    digest = report.get("behavior_digest_sha256")
+    if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+        raise RuntimeError(f"{name}: invalid behavior digest")
+    if run(args, work) != out:
+        raise RuntimeError(f"{name}: standalone report changed on repeat")
+    run([binary, "acvp", ".", "--strict"], work, expected=1)
+    run([binary, "standalone", "--json", "--text"], work, expected=2)
+    print(f"PASS {name} ({len(sets)} round trips, exits 0/1/2) {digest}")
+
+
+def interrupt(signum, frame):
+    raise SystemExit(128 + signum)
+
+
+def main():
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, interrupt)
+    with tempfile.TemporaryDirectory(prefix=".smoke-", dir=ROOT) as temp:
+        work = Path(temp)
+        os.environ.update(
+            GOPROXY="off",
+            GONOPROXY="none",
+            GOWORK="off",
+            GOFLAGS="",
+            TMPDIR=temp,
+            GOTMPDIR=temp,
+            GOCACHE=str(work / "cache"),
+        )
+        packages = [f"./cmd/{name}" for name in COMMANDS]
+        run(
+            ["go", "build", "-mod=readonly", "-buildvcs=false", "-o", temp, *packages],
+            ROOT,
+            timeout=180,
+        )
+        for name, sets in COMMANDS.items():
+            smoke(work, name, sets)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        sys.exit(f"Smoke failed: {error}")
