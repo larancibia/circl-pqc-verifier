@@ -1,0 +1,99 @@
+{
+  "slug": "circl-pqc-verifier",
+  "repo": "larancibia/circl-pqc-verifier",
+  "verdict": "PASS_WITH_NOTES",
+  "tests_run": [
+    {
+      "cmd": "go version",
+      "exit_code": 0,
+      "summary": "go version go1.22.2 linux/amd64"
+    },
+    {
+      "cmd": "go mod verify",
+      "exit_code": 1,
+      "summary": "go.mod requires go >= 1.25.0 (running go 1.22.2; GOTOOLCHAIN=local)"
+    },
+    {
+      "cmd": "go vet -mod=readonly ./...",
+      "exit_code": 1,
+      "summary": "Go 1.22.2 rechazó go.mod antes de analizar el módulo."
+    },
+    {
+      "cmd": "go build -mod=readonly -trimpath -o .audit/bin/ ./cmd/...",
+      "exit_code": 1,
+      "summary": "La versión local de Go impidió compilar ambos comandos."
+    },
+    {
+      "cmd": "go test -mod=readonly -count=1 ./...",
+      "exit_code": 1,
+      "summary": "Go 1.22.2 rechazó go.mod antes de ejecutar pruebas. Quedaron pendientes las cinco pruebas de cmd, incluidas TestVerifyKeyGen y TestVerifyACVP."
+    },
+    {
+      "cmd": "python3 scripts/smoke_prod.py",
+      "exit_code": 1,
+      "summary": "Antes y después de la corrección, go build informó toolchain not available para go1.25.0. No se ejecutó ningún binario."
+    },
+    {
+      "cmd": "GO111MODULE=off go test -count=1 -cover -v ./internal/...",
+      "exit_code": 0,
+      "summary": "31 pruebas principales aprobadas, 108 resultados con subpruebas y ninguna omisión. Cobertura de sentencias de 93.4% en acvp y 94.9% en check."
+    },
+    {
+      "cmd": "GO111MODULE=off CGO_ENABLED=1 go test -race -count=1 -shuffle=on ./internal/...",
+      "exit_code": 0,
+      "summary": "Ambos paquetes internos pasaron sin carreras detectadas."
+    },
+    {
+      "cmd": "GO111MODULE=off go vet ./internal/...",
+      "exit_code": 0,
+      "summary": "Sin diagnósticos en los dos paquetes internos."
+    },
+    {
+      "cmd": "python3 -B -m unittest discover -s scripts -v",
+      "exit_code": 0,
+      "summary": "Dos pruebas del ejecutor con procesos locales. Aceptó las tres salidas correctas y rechazó las siete incorrectas."
+    },
+    {
+      "cmd": "gofmt -l cmd internal",
+      "exit_code": 0,
+      "summary": "Sin archivos pendientes de formato."
+    },
+    {
+      "cmd": "bash -n start_prod.sh",
+      "exit_code": 0,
+      "summary": "Sintaxis válida. No se verificó la ejecución del lanzador con binarios."
+    },
+    {
+      "cmd": "gitleaks git --log-opts='--all' --no-banner --redact .",
+      "exit_code": 0,
+      "summary": "Gitleaks 8.30.1 revisó 10 commits sin hallazgos."
+    },
+    {
+      "cmd": "gitleaks dir --no-banner --redact .",
+      "exit_code": 0,
+      "summary": "Sin secretos detectados en el árbol de trabajo."
+    },
+    {
+      "cmd": "git ls-files -co --exclude-standard",
+      "exit_code": 0,
+      "summary": "32 archivos incluyendo el informe. La revisión de nombres y contenido no encontró atribuciones a modelos, residuos de asistentes ni credenciales en cabeceras o ámbitos de autenticación. Los comandos no exponen HTTP."
+    },
+    {
+      "cmd": "git diff --check",
+      "exit_code": 0,
+      "summary": "Sin errores de espacios en los cambios de archivos versionados."
+    }
+  ],
+  "smoke_ok": false,
+  "secrets_hits": 0,
+  "ai_traces_hits": 0,
+  "blockers": [
+    "Para completar la validación se requiere Go >= 1.25.0 y una caché local con los módulos fijados. Faltan la compilación, las pruebas de ambos comandos y el smoke completo."
+  ],
+  "notes": [
+    "Base e16289efb84353dcbc890c3dee4f2f13b4f94aa9 en prod-astra-20261229. Ejecución sin red, con GOPROXY=off, GOWORK=off y cachés temporales dentro del repositorio. Se usó GOTOOLCHAIN=local para los comandos directos de Go.",
+    "El ejecutor anterior aceptó seis salidas incorrectas al repetir los casos con su interfaz original. Ahora exige el evento y el código esperados en un único diagnóstico JSON y silencio en stderr cuando el verificador tiene éxito. La regresión quedó incluida en CI.",
+    "Las pruebas internas usan la biblioteca estándar. No se alteró go.mod. Los informes archivados se comprobaron como datos históricos y no se ejecutaron vectores externos."
+  ],
+  "ready_for_prod_review": false
+}

@@ -40,7 +40,7 @@ def build_env(work):
     return env
 
 
-def run(args, cwd, *, env=None, expected=0, timeout=30):
+def run(args, cwd, *, env=None, expected=0, event=None, timeout=30):
     with subprocess.Popen(
         args,
         cwd=cwd,
@@ -65,8 +65,20 @@ def run(args, cwd, *, env=None, expected=0, timeout=30):
             f"{args}: expected exit {expected}, got {child.returncode}\n"
             f"{err.decode(errors='replace').strip()}"
         )
-    if expected and (out or not err.strip()):
-        raise RuntimeError(f"{args}: expected a diagnostic only on stderr")
+    if expected:
+        # A Go panic can also exit 2. Require the specific CLI diagnostic.
+        if out or len(err.splitlines()) != 1:
+            raise RuntimeError(f"{args}: expected one diagnostic only on stderr")
+        record = json.loads(err)
+        if (
+            not isinstance(record, dict)
+            or record.get("level") != "ERROR"
+            or record.get("exit") != expected
+            or record.get("event") != event
+        ):
+            raise RuntimeError(f"{args}: expected {event} diagnostic")
+    elif err and env is None:
+        raise RuntimeError(f"{args}: unexpected stderr on success")
     return out
 
 
@@ -101,8 +113,13 @@ def smoke(work, name, sets):
         raise RuntimeError(f"{name}: invalid behavior digest")
     if run(args, work) != out:
         raise RuntimeError(f"{name}: standalone report changed on repeat")
-    run([binary, "acvp", ".", "--strict"], work, expected=1)
-    run([binary, "standalone", "--json", "--text"], work, expected=2)
+    run([binary, "acvp", ".", "--strict"], work, expected=1, event="input_missing")
+    run(
+        [binary, "standalone", "--json", "--text"],
+        work,
+        expected=2,
+        event="invalid_arguments",
+    )
     print(f"PASS {name} ({len(sets)} round trips, exits 0/1/2) {digest}")
 
 
