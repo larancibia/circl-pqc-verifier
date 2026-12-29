@@ -44,7 +44,7 @@ func TestRun(t *testing.T) {
 		}
 		h.WriteString("abc")
 		return Report{ACVPKeyGenPass: 1}, nil
-	}, false)
+	}, false, prettyJSON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +61,13 @@ func TestRunErrors(t *testing.T) {
 	var out bytes.Buffer
 	err := run(".", "test", &out, func(string, *bytes.Buffer) (Report, error) {
 		return Report{}, os.ErrNotExist
-	}, false)
+	}, false, prettyJSON)
 	if !errors.Is(err, os.ErrNotExist) || out.Len() != 0 {
 		t.Fatal("input errors must stop report generation")
 	}
 	err = run(".", "test", failedWriter{}, func(string, *bytes.Buffer) (Report, error) {
 		return Report{}, nil
-	}, false)
+	}, false, prettyJSON)
 	if !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatal("lost output error")
 	}

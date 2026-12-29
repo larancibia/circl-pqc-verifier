@@ -6,12 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding"
 	"encoding/hex"
-	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
-	"os"
-	"strings"
 )
 
 type Probe struct {
@@ -57,48 +53,7 @@ func Standalone(sets []string, roundTrip RoundTrip) Verifier {
 	}
 }
 
-func Main(verify, local Verifier) {
-	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr, verify, local))
-}
-
-func execute(args []string, out, stderr io.Writer, verify, local Verifier) int {
-	flags := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	release := flags.String("release", "unknown", "release label for the report")
-	root := flags.String("acvp", ".", "path to ACVP json-files directory")
-	standalone := flags.Bool("standalone", false, "run deterministic local round trips without ACVP files (implies -strict)")
-	strict := flags.Bool("strict", false, "exit 1 after reporting any failed vector or non-PASS probe")
-	if err := flags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
-	}
-	var explicitRoot bool
-	flags.Visit(func(f *flag.Flag) {
-		if f.Name == "acvp" {
-			explicitRoot = true
-		}
-	})
-	if *standalone && explicitRoot {
-		fmt.Fprintln(stderr, "-standalone and -acvp are mutually exclusive")
-		return 2
-	}
-	if flags.NArg() != 0 || strings.TrimSpace(*root) == "" || strings.TrimSpace(*release) == "" {
-		flags.Usage()
-		return 2
-	}
-	if *standalone {
-		verify = local
-	}
-	if err := run(*root, *release, out, verify, *strict || *standalone); err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
-	}
-	return 0
-}
-
-func run(root, release string, out io.Writer, verify Verifier, strict bool) error {
+func run(root, release string, out io.Writer, verify Verifier, strict bool, format outputFormat) error {
 	var transcript bytes.Buffer
 	report, err := verify(root, &transcript)
 	if err != nil {
@@ -107,14 +62,16 @@ func run(root, release string, out io.Writer, verify Verifier, strict bool) erro
 	sum := sha256.Sum256(transcript.Bytes())
 	report.Release = release
 	report.Digest = hex.EncodeToString(sum[:])
-	enc := json.NewEncoder(out)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(report); err != nil {
-		return err
+	if err := format.write(out, report); err != nil {
+		return fmt.Errorf("write report: %w", err)
 	}
 	if strict {
-		if report.ACVPKeyGenFail != 0 || (report.EncapDecap != nil && report.ACVPEncDecFail != 0) {
-			return fmt.Errorf("verification failed: ACVP mismatches")
+		failures := report.ACVPKeyGenFail
+		if report.EncapDecap != nil {
+			failures += report.ACVPEncDecFail
+		}
+		if failures != 0 {
+			return fmt.Errorf("verification failed: ACVP mismatches: %d (see report for vector counts)", failures)
 		}
 		if len(report.Probes) == 0 {
 			return fmt.Errorf("verification failed: no probes ran")

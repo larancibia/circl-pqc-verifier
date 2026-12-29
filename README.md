@@ -21,13 +21,20 @@ Combines official NIST ACVP test vectors with adversarial boundary probes (§7.2
 
 ## Usage
 
-Use Go 1.25.0 or later to build the commands. Both binaries run locally without credentials, network access or a database. Offline builds require the Go modules in the local cache.
+Build both commands from the repository root with Go 1.25.0 or later. Offline builds require the Go modules in the local cache. The binaries run locally without credentials, network access or a database.
+
+```bash
+go build -o mlkem-check ./cmd/mlkem-check
+go build -o mldsa-check ./cmd/mldsa-check
+./mlkem-check --help
+./mldsa-check --help
+```
 
 ### Standalone checks
 
 ```bash
-go run ./cmd/mlkem-check -standalone
-go run ./cmd/mldsa-check -standalone
+./mlkem-check standalone --text
+./mldsa-check standalone --json
 ```
 
 Each command derives a test key pair from a fixed public seed for each of its three parameter sets, then encodes and decodes both keys. ML-KEM checks that encapsulation and decapsulation produce the same shared key. ML-DSA signs a fixed message and verifies the signature.
@@ -44,17 +51,28 @@ Set `ACVP_ROOT` to the `gen-val/json-files` directory of a [NIST ACVP-Server](ht
 | `mldsa-check` | `ML-DSA-keyGen-FIPS204` |
 
 ```bash
-go test ./...
-go vet ./...
-go run ./cmd/mlkem-check -release v1.6.5 -acvp "$ACVP_ROOT"
-go run ./cmd/mldsa-check -release v1.6.5 -acvp "$ACVP_ROOT"
+release=$(go list -m -f '{{.Version}}' github.com/cloudflare/circl)
+./mlkem-check acvp "$ACVP_ROOT" --release "$release" --strict --json > mlkem-report.json
+./mldsa-check acvp "$ACVP_ROOT" --release "$release" --strict --json > mldsa-report.json
 ```
 
-`-release` labels the report. To compare releases, select the target CIRCL version in `go.mod` and confirm it with `go list -m github.com/cloudflare/circl`. Use the same vector revision and prompt order for each run. The verifier matches results by `tgId` and `tcId` and processes ML-DSA probes in parameter-set order.
+The shell passes `ACVP_ROOT` as a directory argument. Omitting the directory uses the current directory. If a file is missing, check that the suite directories listed above are directly inside the directory you passed.
+
+`--release` labels the report and defaults to `unknown`. To compare releases, select the target CIRCL version in `go.mod` and rebuild both binaries before running the examples. Use the same vector revision and prompt order for each run. The verifier matches results by `tgId` and `tcId` and processes ML-DSA probes in parameter-set order.
 
 ### Reports and exit codes
 
-Each completed run writes one JSON report to stdout. By default, ACVP runs use the current directory and exit zero even when the report records mismatches. Add `-strict` in CI to exit 1 after writing the report if any vector fails or any probe status differs from `PASS`. Standalone mode always uses strict checks. Missing files, invalid vector sets and output errors produce diagnostics on stderr and exit 1. Invalid arguments, including combining `-standalone` and `-acvp`, exit 2.
+Each completed run writes one report to stdout. The default is indented JSON. Use `--json` for one compact JSON object per line or `--text` for counts, probe details and the digest. The format does not affect the digest. Help and diagnostics go to stderr.
+
+| Exit | Meaning |
+|---|---|
+| `0` | Help or a completed run. Without `--strict`, ACVP reports mismatches and exits successfully. |
+| `1` | Input or output error, or a strict check failed. Strict runs write the report before returning failure for any vector mismatch, missing probes or non-`PASS` status. |
+| `2` | Invalid arguments, such as combining `--json` and `--text` or specifying the ACVP directory twice. |
+
+Use the compiled binaries in CI to preserve these exit codes. Standalone checks are always strict. Existing flag-only invocations such as `./mlkem-check -standalone` and `./mldsa-check -acvp "$ACVP_ROOT" -strict` still work. Running either binary without arguments runs ACVP checks in the current directory.
+
+Run `go test ./...` and `go vet ./...` to check the source tree.
 
 ## Scope Bounds
 
