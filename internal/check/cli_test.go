@@ -122,3 +122,64 @@ func TestCLIIOErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestArgumentBoundaries(t *testing.T) {
+	for _, args := range [][]string{
+		{"--release", strings.Repeat("ñ", maxLabelBytes/2+1)},
+		{"acvp", strings.Repeat("a", maxPathBytes+1)},
+		{"--release=ok\nextra"}, {"--release=\xff"},
+		{"--release", "test\u202e"}, {"--release=\u2028"},
+		{"acvp", "bad\x00dir"}, {"--bad\x1b[31m"},
+		{"--timeout=0s"}, {"--timeout=-1s"}, {"--timeout", "--strict"},
+		{"--timeout=5"}, {"--timeout=99999999999999h"},
+		{"--strict", "-strict=false"}, {"--release=one", "-release", "two"},
+	} {
+		var out, stderr bytes.Buffer
+		if code := execute(args, &out, &stderr, nil, nil); code != 2 || out.Len() != 0 ||
+			!strings.Contains(stderr.String(), "--help") || strings.ContainsAny(stderr.String(), "\x1b\x00\u202e\u2028") {
+			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, &out, &stderr)
+		}
+	}
+	label := strings.Repeat("ñ", maxLabelBytes/2)
+	verify := func(root string, h *bytes.Buffer) (Report, error) {
+		if root != "pruebas/東京" {
+			t.Errorf("unexpected root %q", root)
+		}
+		return Report{}, nil
+	}
+	var out, stderr bytes.Buffer
+	code := execute([]string{"acvp", "pruebas/東京", "--release", label, "--timeout=30s"}, &out, &stderr, verify, nil)
+	if code != 0 || !strings.Contains(out.String(), label) || stderr.Len() != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, &out, &stderr)
+	}
+}
+
+func TestTimeoutDoesNotPublishReport(t *testing.T) {
+	for _, command := range []string{"acvp", "standalone"} {
+		t.Run(command, func(t *testing.T) {
+			release := make(chan struct{})
+			finished := make(chan struct{})
+			blocked := func(_ string, h *bytes.Buffer) (Report, error) {
+				defer close(finished)
+				<-release
+				h.WriteString("late result")
+				return Report{}, nil
+			}
+			var out, stderr bytes.Buffer
+			code := execute([]string{command, "--timeout=5ms"}, &out, &stderr, blocked, blocked)
+			close(release)
+			<-finished
+			if code != 1 || out.Len() != 0 || !strings.Contains(stderr.String(), "timed out") {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, &out, &stderr)
+			}
+		})
+	}
+}
+
+func TestHelpWriteFailure(t *testing.T) {
+	for _, arg := range []string{"help", "--help"} {
+		if code := execute([]string{arg}, &bytes.Buffer{}, failedWriter{}, nil, nil); code != 1 {
+			t.Errorf("%s: exit %d on failed help write", arg, code)
+		}
+	}
+}

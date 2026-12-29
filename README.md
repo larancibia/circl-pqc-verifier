@@ -43,7 +43,7 @@ Standalone reports include `"mode": "standalone"` and zero ACVP counts. Their di
 
 ### ACVP checks
 
-Set `ACVP_ROOT` to the `gen-val/json-files` directory of a [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server) checkout. Each suite needs both `prompt.json` and `expectedResults.json` (regular files up to 32 MiB each). If supplied, algorithm, mode and revision must match the suite. When both files declare a `vsId`, the IDs must match.
+Set `ACVP_ROOT` to the `gen-val/json-files` directory of a [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server) checkout. Each suite needs both `prompt.json` and `expectedResults.json` (regular files up to 32 MiB each). Use real suite directories and files. Symbolic links at either level are rejected.
 
 | Command | Required directories under `ACVP_ROOT` |
 |---|---|
@@ -60,6 +60,15 @@ The shell passes `ACVP_ROOT` as a directory argument. Omitting the directory use
 
 `--release` labels the report and defaults to `unknown`. To compare releases, select the target CIRCL version in `go.mod` and rebuild both binaries before running the examples. Use the same vector revision and prompt order for each run. The verifier matches results by `tgId` and `tcId` and processes ML-DSA probes in parameter-set order.
 
+### Input limits
+
+Both commands allow two minutes for reading inputs and running checks. Set a positive duration such as `--timeout=30s` or `--timeout=5m` to change this limit. A timeout exits with code 1 and leaves stdout empty. Report writing is outside this limit.
+
+- Provide each option once. Arguments must be valid UTF-8 without control characters, bidirectional controls or line separators. Release labels allow up to 128 bytes and directory paths up to 4096 bytes.
+- Each JSON file allows 256 groups and 16,384 tests in total. The reader limits nesting to eight levels, objects to 64 fields and string values to 16 KiB. It rejects nulls, invalid UTF-8, Unicode replacement characters and duplicate field names, including case variants.
+- If supplied, algorithm, mode and revision must match the suite. Vector set IDs must be nonnegative and match when both files declare them.
+- Parameter sets and encoded lengths must match the suite, even without `--strict`. Negative key checks may supply a malformed, nonempty key with `"testPassed": false`.
+
 ### Reports and exit codes
 
 Each completed run writes one report to stdout. The default is indented JSON. Use `--json` for one compact JSON object per line or `--text` for counts, probe details and the digest. The format does not affect the digest. Help and diagnostics go to stderr.
@@ -67,7 +76,7 @@ Each completed run writes one report to stdout. The default is indented JSON. Us
 | Exit | Meaning |
 |---|---|
 | `0` | Help or a completed run. Without `--strict`, ACVP reports mismatches and exits successfully. |
-| `1` | Input or output error, or a strict check failed. Strict runs write the report before returning failure for any vector mismatch, missing probes or non-`PASS` status. |
+| `1` | Timeout, input or output error, or a strict check failed. Strict runs write the report before returning failure for any vector mismatch, missing probes or non-`PASS` status. |
 | `2` | Invalid arguments, such as combining `--json` and `--text` or specifying the ACVP directory twice. |
 
 Use the compiled binaries in CI to preserve these exit codes. Standalone checks are always strict. Existing flag-only invocations such as `./mlkem-check -standalone` and `./mldsa-check -acvp "$ACVP_ROOT" -strict` still work. Running either binary without arguments runs ACVP checks in the current directory.
