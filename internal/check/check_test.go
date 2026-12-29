@@ -96,6 +96,31 @@ func TestKeyPairTranscript(t *testing.T) {
 	}
 }
 
+func TestKeyPairRejectsInvalidEncodings(t *testing.T) {
+	pk, sk := encodedKey("0123456789abcdef0"), encodedKey("fedcba98765432101")
+	for _, tc := range []struct {
+		name                      string
+		pub, priv, wantPK, wantSK encodedKey
+	}{
+		{"empty pair", nil, nil, nil, nil},
+		{"matching short public", pk[:15], sk, pk[:15], sk},
+		{"matching short private", pk, sk[:15], pk, sk[:15]},
+		{"different public suffix", pk, sk, encodedKey("0123456789abcdef1"), sk},
+		{"different private suffix", pk, sk, pk, encodedKey("fedcba98765432100")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Report{ACVPKeyGenPass: 2, ACVPKeyGenFail: 1}
+			h := bytes.NewBufferString("previous")
+			if err := r.CheckKeyPair(h, tc.pub, tc.priv, tc.wantPK, tc.wantSK); err != nil {
+				t.Fatal(err)
+			}
+			if r.ACVPKeyGenPass != 2 || r.ACVPKeyGenFail != 2 || h.String() != "previous" {
+				t.Fatalf("invalid pair changed passing results: %+v, transcript %q", r, h)
+			}
+		})
+	}
+}
+
 func TestStandalone(t *testing.T) {
 	local := Standalone([]string{"first", "second"}, func(name string) ([]byte, error) {
 		return []byte(name), nil
