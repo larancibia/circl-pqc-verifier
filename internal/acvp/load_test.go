@@ -143,12 +143,49 @@ func TestReadFileLimits(t *testing.T) {
 	if err := os.Truncate(path, maxFileBytes+1); err != nil {
 		t.Fatal(err)
 	}
+	suite, err := openSuite(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer suite.Close()
 	var dst any
-	if err := read(path, &dst); err == nil || !strings.Contains(err.Error(), "exceeds") {
+	if err := read(suite, "prompt.json", &dst); err == nil || !strings.Contains(err.Error(), "exceeds") {
 		t.Fatalf("expected size error, got %v", err)
 	}
-	if err := read(dir, &dst); err == nil || !strings.Contains(err.Error(), "regular file") {
+	if err := os.Mkdir(filepath.Join(dir, "expectedResults.json"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(suite, "expectedResults.json", &dst); err == nil || !strings.Contains(err.Error(), "regular file") {
 		t.Fatalf("expected file type error, got %v", err)
+	}
+}
+
+func TestSuiteReplacement(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, DSAKeyGen)
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	suite, err := openSuite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer suite.Close()
+	if err := os.Rename(path, filepath.Join(root, "original")); err != nil {
+		t.Skipf("cannot rename open directory: %v", err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "prompt.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var dst any
+	if err := read(suite, "prompt.json", &dst); err == nil {
+		t.Fatal("read input from replacement directory")
+	}
+	if err := read(suite, "../"+DSAKeyGen+"/prompt.json", &dst); err == nil {
+		t.Fatal("accepted a path instead of a fixed filename")
 	}
 }
 
@@ -213,6 +250,25 @@ func TestMissingAndLinkedInput(t *testing.T) {
 	}
 	if _, err := Load(root, KEMEncDec); err == nil || !strings.Contains(err.Error(), "regular file") {
 		t.Fatalf("expected linked file rejection, got %v", err)
+	}
+	// Exercise the open itself, as if the link appeared after Lstat.
+	suite, err := openSuite(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer suite.Close()
+	if err := os.Remove(filepath.Join(dir, "expectedResults.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "other.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "other.json"), filepath.Join(dir, "expectedResults.json")); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := suite.Open("expectedResults.json"); err == nil {
+		f.Close()
+		t.Fatal("opened a link outside the suite")
 	}
 }
 

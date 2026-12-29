@@ -1,4 +1,12 @@
 # Local environments and build outputs
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+/.smoke-*/
 .venv/
 venv/
 node_modules/

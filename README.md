@@ -45,9 +45,13 @@ Standalone reports include `"mode": "standalone"` and zero ACVP counts. Their di
 
 Run `./scripts/smoke_prod.py` on POSIX with Python 3, Go 1.25.0 or later and the modules from `go.sum` already cached. The script builds both binaries in a temporary directory inside the checkout. It checks all six standalone round trips, compares two JSON reports per binary byte for byte and verifies exit codes for missing ACVP files and conflicting flags. It removes the temporary directory on completion or interruption.
 
+The build uses absolute entries from `PATH` and honors exported `GOPATH` and `GOMODCACHE`. It ignores per-user Go settings and build flags. Both verifier processes run with an empty environment.
+
 ### ACVP checks
 
 Set `ACVP_ROOT` to the `gen-val/json-files` directory of a [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server) checkout. Each suite needs both `prompt.json` and `expectedResults.json` (regular files up to 32 MiB each). Use real suite directories and files. Symbolic links at either level are rejected.
+
+Choose a trusted root and keep the vectors read-only during a run. Use public test data only. Directory handles protect against a suite path being replaced between reads, but a writer can still modify a file in place. Release labels appear in reports and local paths can appear in diagnostics.
 
 | Command | Required directories under `ACVP_ROOT` |
 |---|---|

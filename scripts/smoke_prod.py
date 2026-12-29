@@ -18,10 +18,33 @@ COMMANDS = {
 }
 
 
-def run(args, cwd, *, expected=0, timeout=30):
+def build_env(work):
+    # Keep module cache discovery, but exclude credentials, build hooks and
+    # relative PATH entries that could select an executable from the checkout.
+    path = os.environ.get("PATH", os.defpath).split(os.pathsep)
+    env = {
+        "PATH": os.pathsep.join(p for p in path if os.path.isabs(p)) or os.defpath,
+        "HOME": str(work),
+        "GOPATH": os.environ.get("GOPATH") or str(Path.home() / "go"),
+        "GOENV": "off",
+        "GOPROXY": "off",
+        "GONOPROXY": "none",
+        "GOWORK": "off",
+        "CGO_ENABLED": "0",
+        "TMPDIR": str(work),
+        "GOTMPDIR": str(work),
+        "GOCACHE": str(work / "cache"),
+    }
+    if os.environ.get("GOMODCACHE"):
+        env["GOMODCACHE"] = os.environ["GOMODCACHE"]
+    return env
+
+
+def run(args, cwd, *, env=None, expected=0, timeout=30):
     with subprocess.Popen(
         args,
         cwd=cwd,
+        env={} if env is None else env,
         start_new_session=True,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
@@ -92,19 +115,11 @@ def main():
         signal.signal(sig, interrupt)
     with tempfile.TemporaryDirectory(prefix=".smoke-", dir=ROOT) as temp:
         work = Path(temp)
-        os.environ.update(
-            GOPROXY="off",
-            GONOPROXY="none",
-            GOWORK="off",
-            GOFLAGS="",
-            TMPDIR=temp,
-            GOTMPDIR=temp,
-            GOCACHE=str(work / "cache"),
-        )
         packages = [f"./cmd/{name}" for name in COMMANDS]
         run(
             ["go", "build", "-mod=readonly", "-buildvcs=false", "-o", temp, *packages],
             ROOT,
+            env=build_env(work),
             timeout=180,
         )
         for name, sets in COMMANDS.items():

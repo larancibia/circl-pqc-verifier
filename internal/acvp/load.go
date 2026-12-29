@@ -77,7 +77,34 @@ type Result struct {
 	TestPassed *bool    `json:"testPassed"`
 }
 
-func read(path string, dst any) error {
+func openSuite(path string) (*suiteDir, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s: expected a suite directory", path)
+	}
+	dir, err := openDirectory(path)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := dir.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		dir.Close()
+		if err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%s: suite changed while opening", path)
+	}
+	return dir, nil
+}
+
+func read(dir *suiteDir, name string, dst any) error {
+	if name != "prompt.json" && name != "expectedResults.json" {
+		return fmt.Errorf("unsupported vector filename")
+	}
+	path := filepath.Join(dir.Name(), name)
 	info, err := os.Lstat(path)
 	if err != nil {
 		return err
@@ -88,7 +115,7 @@ func read(path string, dst any) error {
 	if info.Size() > maxFileBytes {
 		return fmt.Errorf("%s: exceeds %d bytes", path, maxFileBytes)
 	}
-	f, err := os.Open(path)
+	f, err := dir.Open(name)
 	if err != nil {
 		return err
 	}
@@ -130,14 +157,12 @@ func Load(root, suite string) ([]Group, error) {
 	default:
 		return nil, fmt.Errorf("unsupported suite %q", suite)
 	}
-	dir := filepath.Join(root, suite)
-	info, err := os.Lstat(dir)
+	// Pin the suite across both reads, even if its pathname is replaced.
+	dir, err := openSuite(filepath.Join(root, suite))
 	if err != nil {
 		return nil, err
 	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("%s: expected a suite directory", dir)
-	}
+	defer dir.Close()
 	var prompt struct {
 		metadata
 		Groups []Group `json:"testGroups"`
@@ -149,13 +174,13 @@ func Load(root, suite string) ([]Group, error) {
 			Tests []Result `json:"tests"`
 		} `json:"testGroups"`
 	}
-	if err := read(filepath.Join(dir, "prompt.json"), &prompt); err != nil {
+	if err := read(dir, "prompt.json", &prompt); err != nil {
 		return nil, err
 	}
 	if !prompt.matches(algorithm, mode, revision) {
 		return nil, fmt.Errorf("%s: prompt.json metadata does not match suite", suite)
 	}
-	if err := read(filepath.Join(dir, "expectedResults.json"), &expected); err != nil {
+	if err := read(dir, "expectedResults.json", &expected); err != nil {
 		return nil, err
 	}
 	if !expected.matches(algorithm, mode, revision) {
